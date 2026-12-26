@@ -665,6 +665,69 @@ func (c *compiler) emitAttr(w *bytes.Buffer, attr parser.Attr) error {
 			return nil
 		}
 
+		if strings.EqualFold(attr.Name, "upload:onProgress") {
+			c.evtCounter++
+			c.usesStrconv = true
+			raw := strings.TrimSpace(attr.Value)
+			c.beginLine(w, attr.Line, attr.Line+strings.Count(attr.Value, "\n"))
+			fmt.Fprintf(w, "\t\t__evtID_%d := ctx.NextEventID()\n", c.evtCounter)
+			if arrowIdx := findHandlerArrow(raw); arrowIdx != -1 {
+				lhs := strings.TrimSpace(raw[:arrowIdx])
+				body := strings.TrimSpace(raw[arrowIdx+2:])
+				lhs = strings.TrimPrefix(lhs, "(")
+				lhs = strings.TrimSuffix(lhs, ")")
+				parts := strings.Split(lhs, ",")
+				pName := func(idx int) string {
+					if idx >= len(parts) {
+						return ""
+					}
+					f := strings.Fields(strings.TrimSpace(parts[idx]))
+					if len(f) >= 1 && isSimpleIdent(f[0]) && f[0] != "_" {
+						return f[0]
+					}
+					return ""
+				}
+				pPct, pLoaded, pTotal := pName(0), pName(1), pName(2)
+				fmt.Fprintf(w, "\t\tctx.RegisterHandler(__evtID_%d, func(__args []any) {\n", c.evtCounter)
+				fmt.Fprintf(w, "\t\t\tvar __pct int; var __loaded, __total int64\n")
+				fmt.Fprintf(w, "\t\t\tif len(__args) > 0 { if __s, ok := __args[0].(string); ok {\n")
+				fmt.Fprintf(w, "\t\t\t\t__p := strings.SplitN(__s, \":\", 3)\n")
+				fmt.Fprintf(w, "\t\t\t\tif len(__p) >= 1 { __pct, _ = strconv.Atoi(__p[0]) }\n")
+				fmt.Fprintf(w, "\t\t\t\tif len(__p) >= 2 { __loaded, _ = strconv.ParseInt(__p[1], 10, 64) }\n")
+				fmt.Fprintf(w, "\t\t\t\tif len(__p) >= 3 { __total, _ = strconv.ParseInt(__p[2], 10, 64) }\n")
+				fmt.Fprintf(w, "\t\t\t} }\n")
+				if pPct != "" {
+					fmt.Fprintf(w, "\t\t\t%s := __pct; _ = %s\n", pPct, pPct)
+				}
+				if pLoaded != "" {
+					fmt.Fprintf(w, "\t\t\t%s := __loaded; _ = %s\n", pLoaded, pLoaded)
+				}
+				if pTotal != "" {
+					fmt.Fprintf(w, "\t\t\t%s := __total; _ = %s\n", pTotal, pTotal)
+				}
+				fmt.Fprintf(w, "\t\t\t%s\n\t\t})\n", body)
+			} else if isSimpleIdent(raw) {
+				fmt.Fprintf(w, "\t\tctx.RegisterHandler(__evtID_%d, func(__args []any) {\n", c.evtCounter)
+				fmt.Fprintf(w, "\t\t\tvar __pct int; var __loaded, __total int64\n")
+				fmt.Fprintf(w, "\t\t\tif len(__args) > 0 { if __s, ok := __args[0].(string); ok {\n")
+				fmt.Fprintf(w, "\t\t\t\t__p := strings.SplitN(__s, \":\", 3)\n")
+				fmt.Fprintf(w, "\t\t\t\tif len(__p) >= 1 { __pct, _ = strconv.Atoi(__p[0]) }\n")
+				fmt.Fprintf(w, "\t\t\t\tif len(__p) >= 2 { __loaded, _ = strconv.ParseInt(__p[1], 10, 64) }\n")
+				fmt.Fprintf(w, "\t\t\t\tif len(__p) >= 3 { __total, _ = strconv.ParseInt(__p[2], 10, 64) }\n")
+				fmt.Fprintf(w, "\t\t\t} }\n")
+				if c.funcParams[raw] {
+					fmt.Fprintf(w, "\t\t\tif %s != nil { %s() }\n\t\t})\n", raw, raw)
+				} else {
+					fmt.Fprintf(w, "\t\t\t%s(__pct, __loaded, __total)\n\t\t})\n", raw)
+				}
+			} else {
+				fmt.Fprintf(w, "\t\tctx.RegisterHandler(__evtID_%d, func(_ []any) { %s })\n", c.evtCounter, raw)
+			}
+			fmt.Fprintf(w, "\t\tif err := goxrt.WriteAttr(w, \"data-gox-on-upload-progress\", __evtID_%d); err != nil { return err }\n", c.evtCounter)
+			c.endLine(w, attr.Line)
+			return nil
+		}
+
 		if strings.EqualFold(attr.Name, "upload:onDone") || strings.EqualFold(attr.Name, "upload:onError") {
 			isErr := strings.EqualFold(attr.Name, "upload:onError")
 			c.evtCounter++

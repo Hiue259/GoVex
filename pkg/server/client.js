@@ -1322,6 +1322,43 @@
     }
     try {
       const url = customURL || `/_gox/upload?sid=${encodeURIComponent(clientSessionID)}`;
+      const progID = target.getAttribute("data-gox-on-upload-progress");
+      if (progID && typeof XMLHttpRequest === "function") {
+        let lastSent = 0;
+        const emitProgress = (loaded, total) => {
+          const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
+          const seq = ++clientSeq;
+          send({ type: "event", id: progID, value: `${pct}:${loaded}:${total}`, seq, binds: collectBinds(root, seq) }, target, "upload-progress");
+        };
+        await new Promise((resolve) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", url);
+          xhr.upload.onprogress = (ev) => {
+            if (!ev.lengthComputable) return;
+            const now = Date.now();
+            if (now - lastSent < 80 && ev.loaded < ev.total) return;
+            lastSent = now;
+            emitProgress(ev.loaded, ev.total);
+          };
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              if (customURL && doneID) {
+                const seq = ++clientSeq;
+                send({ type: "event", id: doneID, seq, binds: collectBinds(root, seq) }, target, "upload-done");
+              }
+            } else {
+              emitUploadError((xhr.responseText || `upload failed (HTTP ${xhr.status})`).trim());
+            }
+            resolve();
+          };
+          xhr.onerror = () => {
+            emitUploadError("upload network error");
+            resolve();
+          };
+          xhr.send(fd);
+        });
+        return;
+      }
       const res = await fetch(url, { method: "POST", body: fd });
       if (!res.ok) {
         const txt = await res.text().catch(() => "");

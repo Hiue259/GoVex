@@ -14,9 +14,10 @@ export component Uploader() {
 	handleFiles := func(files []runtime.UploadFile) {}
 	onDone := func() {}
 	state uploadErr = ""
+	state pct = 0
 	return (
 		<main onDropFiles={handleFiles}>
-			<input type="file" aria-label="auto" onUpload={(files) => handleFiles(files)} upload:maxSize={10 << 20} upload:onError={(msg string) => uploadErr = msg} />
+			<input type="file" aria-label="auto" onUpload={(files) => handleFiles(files)} upload:maxSize={10 << 20} upload:onError={(msg string) => uploadErr = msg} upload:onProgress={(p int, loaded int64, total int64) => pct = p} />
 			<input type="file" aria-label="custom" upload:to="/upload" upload:onDone={onDone} />
 		</main>
 	)
@@ -36,6 +37,7 @@ export component Uploader() {
 		`data-gox-on-upload-done`,
 		`data-gox-upload-max-bytes`,
 		`data-gox-on-upload-error`,
+		`data-gox-on-upload-progress`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected %q in generated Go:\n%s", want, out)
