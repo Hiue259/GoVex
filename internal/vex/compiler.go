@@ -186,6 +186,7 @@ type compiler struct {
 	usesRouter        bool
 	usesServer        bool
 	usesStrconv       bool
+	usesStrings       bool
 	usesMath          bool
 	routerImportAlias string
 	evtCounter        int

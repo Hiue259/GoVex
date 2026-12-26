@@ -21,6 +21,7 @@ var reservedCompilerAliases = map[string]bool{
 	"io":        true,
 	"fmt":       true,
 	"strconv":   true,
+	"strings":   true,
 	"math":      true,
 	"json":      true,
 	"goxrt":     true,
@@ -120,6 +121,11 @@ func (c *compiler) emitImports() {
 	if c.usesStrconv {
 		c.buf.WriteString("\t\"strconv\"\n")
 		seen["strconv|strconv"] = true
+	}
+
+	if c.usesStrings {
+		c.buf.WriteString("\t\"strings\"\n")
+		seen["strings|strings"] = true
 	}
 
 	if c.usesMath {

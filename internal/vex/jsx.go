@@ -688,6 +688,8 @@ func (c *compiler) emitAttr(w *bytes.Buffer, attr parser.Attr) error {
 					return ""
 				}
 				pPct, pLoaded, pTotal := pName(0), pName(1), pName(2)
+				c.usesStrings = true
+				c.usesStrconv = true
 				fmt.Fprintf(w, "\t\tctx.RegisterHandler(__evtID_%d, func(__args []any) {\n", c.evtCounter)
 				fmt.Fprintf(w, "\t\t\tvar __pct int; var __loaded, __total int64\n")
 				fmt.Fprintf(w, "\t\t\tif len(__args) > 0 { if __s, ok := __args[0].(string); ok {\n")
@@ -707,6 +709,8 @@ func (c *compiler) emitAttr(w *bytes.Buffer, attr parser.Attr) error {
 				}
 				fmt.Fprintf(w, "\t\t\t%s\n\t\t})\n", body)
 			} else if isSimpleIdent(raw) {
+				c.usesStrings = true
+				c.usesStrconv = true
 				fmt.Fprintf(w, "\t\tctx.RegisterHandler(__evtID_%d, func(__args []any) {\n", c.evtCounter)
 				fmt.Fprintf(w, "\t\t\tvar __pct int; var __loaded, __total int64\n")
 				fmt.Fprintf(w, "\t\t\tif len(__args) > 0 { if __s, ok := __args[0].(string); ok {\n")
