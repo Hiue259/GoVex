@@ -607,7 +607,11 @@ func (b *Builder) Build(outputBin string, devMode bool) (BuildStats, error) {
 	stats.GoBuildTime = time.Since(goStart)
 	stats.OutputPath = outputBin
 	if err != nil {
-		return stats, fmt.Errorf("go build failed:\n%s", strings.TrimSpace(b.remapGoBuildErrors(string(out), buildDir)))
+		msg := strings.TrimSpace(b.remapGoBuildErrors(string(out), buildDir))
+		if strings.Contains(msg, "contains no embeddable files") {
+			msg += "\n  hint: Go's //go:embed cannot embed an empty directory — add a file (e.g. public/.gitkeep) or remove the //go:embed directive from main.go"
+		}
+		return stats, fmt.Errorf("go build failed:\n%s", msg)
 	}
 	return stats, nil
 }

@@ -13,9 +13,10 @@ import "govex/runtime"
 export component Uploader() {
 	handleFiles := func(files []runtime.UploadFile) {}
 	onDone := func() {}
+	state uploadErr = ""
 	return (
 		<main onDropFiles={handleFiles}>
-			<input type="file" aria-label="auto" onUpload={(files) => handleFiles(files)} />
+			<input type="file" aria-label="auto" onUpload={(files) => handleFiles(files)} upload:maxSize={10 << 20} upload:onError={(msg string) => uploadErr = msg} />
 			<input type="file" aria-label="custom" upload:to="/upload" upload:onDone={onDone} />
 		</main>
 	)
@@ -33,6 +34,8 @@ export component Uploader() {
 		`data-gox-on-upload`,
 		`goxrt.WriteAttr(w, "data-gox-upload-to", "/upload")`,
 		`data-gox-on-upload-done`,
+		`data-gox-upload-max-bytes`,
+		`data-gox-on-upload-error`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected %q in generated Go:\n%s", want, out)
