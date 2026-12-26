@@ -24,15 +24,52 @@ const SEMANTIC_LEGEND = new vscode.SemanticTokensLegend(
 );
 
 function findGoxBinary() {
+  const custom = vscode.workspace.getConfiguration("govex").get("binaryPath");
+  if (typeof custom === "string" && custom.trim()) {
+    const p = custom.trim();
+    try {
+      if (fs.statSync(p).isFile()) return p;
+    } catch {}
+  }
+
   const isWin = process.platform === "win32";
   const names = isWin ? ["govex.exe", "gox.exe"] : ["govex", "gox"];
-  const pathDirs = (process.env.PATH || "").split(path.delimiter).filter(Boolean);
-  if (!isWin) pathDirs.push("/usr/local/bin");
+  const home = os.homedir();
+  const candidates = (process.env.PATH || "").split(path.delimiter).filter(Boolean);
 
+  if (process.env.GOBIN) candidates.push(process.env.GOBIN);
+  if (process.env.GOPATH) {
+    for (const gp of process.env.GOPATH.split(path.delimiter).filter(Boolean)) {
+      candidates.push(path.join(gp, "bin"));
+    }
+  }
+  candidates.push(path.join(home, "go", "bin"));
+
+  if (isWin) {
+    const localApp = process.env.LOCALAPPDATA || path.join(home, "AppData", "Local");
+    candidates.push(
+      path.join(localApp, "govex", "bin"),
+      path.join(home, "scoop", "shims")
+    );
+  } else {
+    candidates.push(
+      path.join(home, ".local", "bin"),
+      "/usr/local/bin",
+      "/opt/homebrew/bin",
+      "/home/linuxbrew/.linuxbrew/bin",
+      "/usr/bin"
+    );
+  }
+
+  const seen = new Set();
   for (const name of names) {
-    for (const dir of pathDirs) {
+    for (const dir of candidates) {
+      if (!dir || seen.has(dir + "|" + name)) continue;
+      seen.add(dir + "|" + name);
       const full = path.join(dir, name);
-      if (fs.existsSync(full)) return full;
+      try {
+        if (fs.statSync(full).isFile()) return full;
+      } catch {}
     }
   }
   return names[0];
